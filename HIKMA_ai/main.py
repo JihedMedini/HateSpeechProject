@@ -15,6 +15,19 @@ from pydantic import BaseModel, Field, validator
 from ai.message_model import improve_message
 from ai.game_model import generate_scenario
 
+# Optional .env support (local development)
+try:
+    import os as _os
+    from pathlib import Path as _Path
+    from dotenv import load_dotenv
+    # Always load .env relative to this file's directory, not CWD
+    _env_path = _Path(__file__).resolve().parent / ".env"
+    load_dotenv(_env_path)
+    print(f"Loaded .env from: {_env_path} (exists={_env_path.exists()})")
+    print(f"GEMINI_API_KEY set: {bool(_os.getenv('GEMINI_API_KEY', '').strip())}")
+except Exception as _e:
+    print(f"dotenv not loaded: {_e}")
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -73,6 +86,7 @@ class HealthResponse(BaseModel):
     status: str = Field(..., description="Service status")
     service: str = Field(..., description="Service name")
     version: str = Field(..., description="API version")
+    ai_backend: Optional[str] = Field(None, description="Which AI backend is active (cohere or local)")
 
 
 class ErrorResponse(BaseModel):
@@ -198,11 +212,15 @@ async def health_check():
     Comprehensive health check endpoint.
     Use this to verify the API is running and accessible.
     """
+    import os
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    backend = "gemini" if gemini_key else "none (GEMINI_API_KEY missing)"
     logger.info("Health check requested")
     return HealthResponse(
         status="healthy",
         service="HIKMA AI API",
-        version="1.0.0"
+        version="1.0.0",
+        ai_backend=backend
     )
 
 
